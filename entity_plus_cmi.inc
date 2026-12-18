@@ -38,8 +38,10 @@ class EntityPlusCmiEntity extends Entity implements EntityPlusCmiInterface {
   protected $statusKey;
   protected $labelKey;
   protected $moduleKey;
+  public $original;
+  public $content;
 
-  function __construct(array $config_values = array(), $entity_type = NULL) {
+  public function __construct(array $config_values = array(), $entity_type = NULL) {
     $this->entityType = $entity_type;
     $this->entityInfo = entity_get_info($entity_type);
     $this->nameKey = isset($this->entityInfo['entity keys']['name']) ? $this->entityInfo['entity keys']['name'] : 'name';
@@ -60,7 +62,7 @@ class EntityPlusCmiEntity extends Entity implements EntityPlusCmiInterface {
    * @return string 
    *   The entity type.
    */
-  function entityType() {
+  public function entityType() {
     return $this->entityType;
   }
 
@@ -75,14 +77,14 @@ class EntityPlusCmiEntity extends Entity implements EntityPlusCmiInterface {
    * @return array
    *  An array of default values keyed by property name.
    */
-  function defaultValues() {
+  public function defaultValues() {
     return array();
   }
 
   /**
    * Override EntityInterface.
    */
-  function label() {
+  public function label() {
     return $this->{$this->labelKey};
   }
 
@@ -160,7 +162,7 @@ class EntityPlusCmiController extends DefaultEntityController implements EntityC
   protected $persistentCache;
   protected $bundleKey;
 
-  function  __construct($entity_type) {
+  public function __construct($entity_type) {
     $this->entityType = $entity_type;
     $this->entityInfo = entity_get_info($entity_type);
     $this->entityCache = array();
@@ -256,7 +258,7 @@ class EntityPlusCmiController extends DefaultEntityController implements EntityC
    * @return EntityInterface
    *   An initialized entity. 
    */
-  function create(array $values = array()) {
+  public function create(array $values = array()) {
     // Add is_new property if it is not set.
     $values += array('is_new' => TRUE);
     if (isset($this->entityInfo['entity class']) && $class = $this->entityInfo['entity class']) {
@@ -268,14 +270,14 @@ class EntityPlusCmiController extends DefaultEntityController implements EntityC
   /** 
    * Saves an entity.
    * 
-   * @param EntityInterface $entity
+   * @param EntityPlusCmiEntity $entity
    *   The entity to be saved.
    * 
    * @return Config
    *   The Config object associated with the entity.
    * 
    */
-  function save($entity) {
+  public function save($entity) {
     try {
       // Preload $entity->original by name key if necessary.
       if (empty($entity->is_new)) {
@@ -284,11 +286,10 @@ class EntityPlusCmiController extends DefaultEntityController implements EntityC
           unset($this->entityCache[$entity->id()]);
           $original = $this->load(array($entity->{$this->nameKey}));
           $original = reset($original);
+          $entity->original = $original;
         } 
         else {
           $original = $entity->original;
-          // Temporarily unset to avoid saving the original.
-          unset($entity->original);
         }
 
         $diff = array_diff_key((array) $original, (array) $entity);
@@ -432,6 +433,12 @@ class EntityPlusCmiController extends DefaultEntityController implements EntityC
     return $names;
   }
 
+  /**
+   * Builds the render array for a CMI entity.
+   *
+   * @param EntityPlusCmiEntity $entity
+   *   The entity to render.
+   */
   public function buildContent(EntityInterface $entity, $view_mode = 'full', $langcode = NULL, $content = array()) {
     global $language_content;
     $langcode = $langcode ? $langcode : $language_content->langcode;
